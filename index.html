@@ -2,7 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>산업위생관리산업기사 기출문제</title>
 <style>
   :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2937; --mute:#6b7280; --line:#e5e7eb; --pri:#2563eb; --ok:#16a34a; --okbg:#dcfce7; --bad:#dc2626; --badbg:#fee2e2; }
@@ -39,6 +42,38 @@
   .nav { display:flex; justify-content:space-between; margin-top:14px; }
   .summary { text-align:center; font-size:1.1rem; }
   .summary b { font-size:1.8rem; color:var(--pri); }
+
+  /* ---- 모바일 최적화 ---- */
+  html { -webkit-text-size-adjust:100%; }
+  body { -webkit-tap-highlight-color:transparent; overflow-wrap:anywhere; word-break:keep-all; }
+  button, select { touch-action:manipulation; min-height:44px; }
+  select { font-size:16px; } /* iOS 입력 시 자동 확대 방지 */
+  button:active:not(:disabled) { filter:brightness(.95); }
+  header { padding:14px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left)); padding-top:calc(14px + env(safe-area-inset-top)); }
+  main { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  .expl, .qtitle, .choice span { overflow-x:auto; }
+  .expl table, .qtitle table, .choice table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; }
+  .expl td, .expl th, .qtitle td, .qtitle th, .choice td, .choice th { border:1px solid var(--line); padding:4px 6px; }
+  .nav { position:sticky; bottom:0; gap:10px; margin:14px -18px -18px; padding:10px 18px calc(10px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.96); border-top:1px solid var(--line); border-radius:0 0 12px 12px; z-index:5; }
+  .nav button { flex:1; min-height:48px; font-weight:600; }
+  .grid { max-height:132px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .grid button { min-height:40px; }
+
+  @media (max-width:600px) {
+    main { padding:10px; }
+    .card { padding:14px; border-radius:10px; margin-bottom:10px; }
+    header h1 { font-size:1.05rem; }
+    .row { flex-direction:column; align-items:stretch; }
+    .row > * { width:100%; }
+    #quiz .row { flex-direction:row; }
+    #quiz .row > * { width:auto; }
+    .qtitle { font-size:1rem; }
+    .choice { padding:14px 12px; min-height:52px; }
+    .nav { margin:14px -14px -14px; padding-left:14px; padding-right:14px; }
+    .grid { grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); }
+    .summary b { font-size:1.6rem; }
+  }
+  @media (hover:none) { .choice:hover:not(:disabled) { border-color:var(--line); } }
 </style>
 </head>
 <body>
@@ -158,7 +193,7 @@ function render() {
     const c = i in answers ? (list[i].a === answers[i] ? 'ok' : 'ng') : '';
     return `<button class="${c} ${i === idx ? 'cur' : ''}" data-i="${i}">${i + 1}</button>`;
   }).join('');
-  $('grid').querySelectorAll('button').forEach(b => b.onclick = () => { idx = +b.dataset.i; render(); });
+  $('grid').querySelectorAll('button').forEach(b => b.onclick = () => { idx = +b.dataset.i; render(); toQuestion(); });
 
   $('qmeta').textContent = `${q.date} 시행 · ${q.n}번` + (q.r ? ` · 정답률 ${q.r}%` : '');
   $('qtitle').innerHTML = `${idx + 1}. ` + safe(q.q);
@@ -190,9 +225,22 @@ function choose(n) {
   render();
 }
 
-$('prev').onclick = () => { if (idx > 0) { idx--; render(); } };
+// 문제 이동 시 문제 카드 상단으로 스크롤 (모바일에서 긴 화면 대응)
+const toQuestion = () => $('qmeta').scrollIntoView({ block:'start', behavior:'smooth' });
+const goPrev = () => { if (idx > 0) { idx--; render(); toQuestion(); } };
+const goNext = () => { if (idx < list.length - 1) { idx++; render(); toQuestion(); } };
+
+// 좌우 스와이프로 이전/다음 문제 이동
+let tx = 0, ty = 0;
+$('quiz').addEventListener('touchstart', e => { tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; }, { passive:true });
+$('quiz').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2 && !e.target.closest('table, .grid')) (dx < 0 ? goNext : goPrev)();
+}, { passive:true });
+
+$('prev').onclick = goPrev;
 $('next').onclick = () => {
-  if (idx < list.length - 1) { idx++; render(); return; }
+  if (idx < list.length - 1) { goNext(); return; }
   const right = Object.entries(answers).filter(([i, a]) => list[i].a === a).length;
   const done = Object.keys(answers).length;
   $('result').innerHTML = `<div class="result summary">풀이 ${done}/${list.length}문제 중 <b>${right}</b>문제 정답<br>
